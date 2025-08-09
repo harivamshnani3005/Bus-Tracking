@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Real-Time Bus Tracker & Booking</title>
+
+    <!-- Tailwind CSS for styling -->
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <!-- Leaflet.js for interactive maps -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin=""/>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
+
+    <!-- Leaflet Routing Machine for route calculation -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.css" />
+    <script src="https://unpkg.com/leaflet-routing-machine@latest/dist/leaflet-routing-machine.js"></script>
+
+    <!-- Leaflet Control Geocoder for location search -->
+    <link rel="stylesheet" href="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.css" />
+    <script src="https://unpkg.com/leaflet-control-geocoder/dist/Control.Geocoder.js"></script>
+
+
+    <!-- Custom Google Font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+
+    <style>
+        /* Custom styles to enhance the UI */
+        body {
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        #map {
+            height: calc(100vh - 4rem); /* Adjust map height for menu bar */
+            width: 100%;
+            z-index: 10;
+        }
+        #sidebar {
+            transition: transform 0.3s ease-in-out;
+            height: calc(100vh - 4rem); /* Adjust sidebar height */
+        }
+        .hidden { display: none; }
+        .bus-icon {
+            background-image: url('data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCA1MTIgNTEyIiBmaWxsPSIjMjU2M2JmIj48cGF0aCBkPSJNMTEyIDM1MmE0OCA0OCAwIDEgMCAwLTk2IDQ4IDQ4IDAgMSAwIDAgOTZ6bTI4OCAwYTQ4IDQ4IDAgMSAwIDAtOTYgNDggNDggMCAxIDAgMCA5NnpNNDgwIDIyNEgzMmMtMTcuNyAwLTMyIDE0LjMtMzIgMzJ2OTZjMCAxNy43IDE0LjMgMzIgMzIgMzJoMTZ2MzJjMCAxNy43IDE0LjMgMzIgMzIgMzJoMzJjMTcuNyAwIDMyLTE0LjMgMzItMzJ2LTMyaDE5MnYzMmMwIDE3LjcgMTQuMyAzMiAzMiAzMmgzMmMxNy43IDAgMzItMTQuMyAzMi0zMnYtMzJoMTZjMTcuNyAwIDMyLTE0LjcgMzItMzJWMjU2YzAtMTcuNy0xNC4zLTMyLTMyLTMyek0zMiAxOTJoNDQ4YzE3LjcgMCAzMi0xNC4zIDMyLTMyVjk2YzAtMzUuMy0yOC43LTY0LTY0LTY0SDk2QzYwLjcgMzIgMzIgNjAuNyAzMiA5NnY2NGMwIDE3LjcgMTQuMyAzMiAzMiAzMnoiLz48L3N2Zz4=');
+            background-size: contain;
+            background-repeat: no-repeat;
+            background-position: center;
+            width: 32px;
+            height: 32px;
+            transition: transform 0.5s linear;
+        }
+        /* Dropdown styles */
+        .dropdown:hover .dropdown-menu {
+            display: block;
+        }
+        /* Hide the default routing instructions panel */
+        .leaflet-routing-container {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <!-- Menu Bar -->
+    <nav class="bg-white shadow-md h-16 flex items-center justify-between px-4 sm:px-6 z-40 relative">
+        <div class="flex items-center gap-3">
+            <!-- Mobile Menu Button -->
+            <button id="open-sidebar-btn" class="p-2 rounded-md hover:bg-gray-200">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16m-7 6h7" /></svg>
+            </button>
+            <!-- Logo and Title -->
+            <div class="flex items-center gap-2">
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" />
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" />
+                </svg>
+                <span class="text-xl font-bold text-gray-800">Bus Tracker</span>
+            </div>
+        </div>
+        <!-- Desktop Menu Links -->
+        <div class="hidden sm:flex items-center gap-6">
+            <a href="#" class="text-gray-600 hover:text-blue-600 font-medium">Home</a>
+            <a href="bookticket.html" class="text-gray-600 hover:text-blue-600 font-medium">Book Tickets</a>
+            <a href="mybookings.html" class="text-gray-600 hover:text-blue-600 font-medium">My Bookings</a>
+            <!-- More Dropdown -->
+            <div class="relative dropdown">
+                <button class="text-gray-600 hover:text-blue-600 font-medium flex items-center gap-1">
+                    More
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+                <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50">
+                    <a href="coupons.html" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Offers / Coupons</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Bus Operators</a>
+                    <a href="#" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Track My Bus</a>
+                </div>
+            </div>
+             <!-- Support Dropdown -->
+            <div class="relative dropdown">
+                <button class="text-gray-600 hover:text-blue-600 font-medium flex items-center gap-1">
+                    Support
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2"><path stroke-linecap="round" stroke-linejoin="round" d="M19 9l-7 7-7-7" /></svg>
+                </button>
+                <div class="dropdown-menu hidden absolute right-0 mt-2 w-48 bg-white rounded-md shadow-lg py-1 z-50">
+                    <a href="FAQ.html" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">FAQs</a>
+                    <a href="contactsupport.html" class="block px-4 py-2 text-sm text-gray-700 hover:bg-gray-100">Contact Support</a>
+                </div>
+            </div>
+        </div>
+        <!-- Login Icon -->
+        <a href="login.html" id="login-icon" class="bg-white p-2 rounded-full shadow-sm hover:bg-gray-100 transition">
+            <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+            </svg>
+        </a>
+    </nav>
+
+    <!-- Main App -->
+    <div id="app" class="relative h-[calc(100vh-4rem)] w-screen flex">
+
+        <!-- Sidebar for Route Finding -->
+        <div id="sidebar" class="absolute top-0 left-0 w-full sm:w-96 bg-white shadow-lg z-20 p-4 transform flex flex-col -translate-x-full sm:translate-x-0">
+            <!-- Header -->
+            <div class="flex items-center justify-between mb-4 flex-shrink-0">
+                <h1 class="text-2xl font-bold text-gray-800">Find a Route</h1>
+                 <button id="toggle-sidebar" class="sm:hidden p-2 rounded-md hover:bg-gray-200">
+                     <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" /></svg>
+                 </button>
+            </div>
+
+            <!-- Route Input Fields -->
+            <div class="space-y-2 mb-4">
+                <div>
+                    <label for="pickup-location" class="block text-sm font-medium text-gray-700">Pickup Location</label>
+                    <select id="pickup-location" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                        <option value="" selected disabled>Select Pickup Location</option>
+                    </select>
+                </div>
+                <div class="flex justify-end">
+                    <button id="reverse-btn" class="p-1 rounded-full hover:bg-gray-200 transition">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M7 16V4m0 12l-4-4m4 4l4-4m6 8v12m0-12l4 4m-4-4l-4 4" />
+                        </svg>
+                    </button>
+                </div>
+                <div>
+                    <label for="destination-location" class="block text-sm font-medium text-gray-700">Destination</label>
+                    <select id="destination-location" class="mt-1 block w-full px-3 py-2 bg-white border border-gray-300 rounded-md shadow-sm focus:outline-none focus:ring-indigo-500 focus:border-indigo-500">
+                         <option value="" selected disabled>Select Destination</option>
+                    </select>
+                </div>
+            </div>
+            <p id="location-error" class="text-red-500 text-xs mb-2 hidden"></p>
+            <button id="find-route-btn" class="w-full flex items-center justify-center gap-2 bg-blue-600 text-white font-bold py-2 px-4 rounded-lg hover:bg-blue-700 transition disabled:opacity-50">
+                Find Route
+            </button>
+
+            <!-- Route Details & Actions -->
+            <div id="route-details" class="hidden mt-4 pt-4 border-t">
+                <div id="route-summary" class="text-center text-gray-700 mb-4"></div>
+                <div class="flex justify-center gap-4">
+                    <button id="weather-btn" class="p-2 rounded-full hover:bg-gray-200" title="Weather Info">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-gray-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 15a4 4 0 004 4h9a5 5 0 10-.1-9.999A5.002 5.002 0 1012 5a5.002 5.002 0 00-4.473 2.967m-3.027 6.066A4.002 4.002 0 003 15z" /></svg>
+                    </button>
+                </div>
+            </div>
+
+
+              <!-- Footer with User Location Button -->
+            <div class="mt-auto pt-4 border-t border-gray-200 flex-shrink-0">
+                <button id="user-location-btn" class="w-full flex items-center justify-center bg-gray-500 text-white font-semibold py-2 px-4 rounded-lg hover:bg-gray-600 transition duration-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 mr-2" viewBox="0 0 20 20" fill="currentColor">
+                        <path fill-rule="evenodd" d="M5.05 4.05a7 7 0 119.9 9.9L10 18.9l-4.95-4.95a7 7 0 010-9.9zM10 11a2 2 0 100-4 2 2 0 000 4z" clip-rule="evenodd" />
+                    </svg>
+                    Find My Location
+                </button>
+            </div>
+        </div>
+
+        <!-- Map Container -->
+        <div id="map" class="flex-grow"></div>
+        
+    </div>
+
+    <!-- Weather Modal -->
+    <div id="weather-modal" class="hidden fixed inset-0 bg-black bg-opacity-60 z-50 flex items-center justify-center p-4">
+        <div class="bg-white rounded-lg shadow-xl w-full max-w-lg">
+            <div class="p-4 border-b flex justify-between items-center">
+                <h2 class="text-xl font-bold">Weather Information</h2>
+                <button id="close-weather-modal-btn" class="text-gray-600 font-bold text-2xl leading-none">&times;</button>
+            </div>
+            <div id="weather-content" class="p-6 grid grid-cols-1 md:grid-cols-2 gap-6 min-h-[120px] flex items-center justify-center">
+                <!-- Weather data will be populated here -->
+            </div>
+        </div>
+    </div>
+    
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // --- MAP & SIDEBAR ELEMENTS ---
+            const map = L.map('map').setView([17.9689, 79.5941], 7);
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
+            }).addTo(map);
+            const sidebar = document.getElementById('sidebar');
+            document.getElementById('toggle-sidebar').addEventListener('click', () => sidebar.classList.toggle('-translate-x-full'));
+            document.getElementById('open-sidebar-btn').addEventListener('click', () => sidebar.classList.toggle('-translate-x-full'));
+
+            // --- UI ELEMENTS ---
+            const pickupInput = document.getElementById('pickup-location');
+            const destinationInput = document.getElementById('destination-location');
+            const findRouteBtn = document.getElementById('find-route-btn');
+            const userLocationBtn = document.getElementById('user-location-btn');
+            const reverseBtn = document.getElementById('reverse-btn');
+            const routeDetailsEl = document.getElementById('route-details');
+            const routeSummaryEl = document.getElementById('route-summary');
+            const locationErrorEl = document.getElementById('location-error');
+            const weatherBtn = document.getElementById('weather-btn');
+            const weatherModal = document.getElementById('weather-modal');
+            const closeWeatherModalBtn = document.getElementById('close-weather-modal-btn');
+            const weatherContent = document.getElementById('weather-content');
+
+            // --- NEW: OpenWeatherMap API Key ---
+            // *** IMPORTANT: Replace with your own API key from OpenWeatherMap ***
+            const weatherApiKey = 'YOUR_OPENWEATHERMAP_API_KEY'; 
+
+            let currentRoutingControl = null;
+
+            // --- PRE-DEFINED LOCATION COORDINATES ---
+            const locationCoordinates = {
+                "Adilabad Bus Station": { lat: 19.6648, lng: 78.5273 },
+                "Asifabad Bus Station": { lat: 19.3323, lng: 79.2906 },
+                "Bhadrachalam Bus Station": { lat: 17.6698, lng: 80.8876 },
+                "Dilsukhnagar Bus Station": { lat: 17.3695, lng: 78.5303 },
+                "Gadwal Bus Station": { lat: 16.2272, lng: 77.7953 },
+                "Hanamkonda Bus Station": { lat: 18.002919, lng: 79.566780 },
+                "Jagtial Bus Station": { lat: 18.7946, lng: 78.9189 },
+                "Jubilee Bus Station (JBS)": { lat: 17.4422, lng: 78.5039 },
+                "Karimnagar Bus Station": { lat: 18.4326, lng: 79.1384 },
+                "Kazipet Railway Station": { lat: 17.9739, lng: 79.5070 },
+                "Khammam Bus Station": { lat: 17.2471, lng: 80.1517 },
+                "Mahabubnagar Bus Station": { lat: 16.7380, lng: 77.9863 },
+                "Mahatma Gandhi Bus Station (MGBS)": { lat: 17.3752, lng: 78.4834 },
+                "Mancherial Bus Station": { lat: 18.8710, lng: 79.4485 },
+                "Medak Bus Station": { lat: 18.0401, lng: 78.2612 },
+                "Nalgonda Bus Station": { lat: 17.0560, lng: 79.2678 },
+                "Nirmal Bus Station": { lat: 19.0964, lng: 78.3444 },
+                "Nizamabad Bus Station": { lat: 18.6811, lng: 78.0991 },
+                "Sangareddy Bus Station": { lat: 17.6163, lng: 78.0831 },
+                "Siddipet Bus Station": { lat: 18.1026, lng: 78.8475 },
+                "Suryapet Bus Station": { lat: 17.1408, lng: 79.6240 },
+                "Vemulawada Bus Station": { lat: 18.4682, lng: 78.8744 },
+                "Vikarabad Bus Station": { lat: 17.3370, lng: 77.9015 },
+                "Wanaparthy Bus Station": { lat: 16.3615, lng: 78.0622 },
+                "Warangal Bus Station": { lat: 17.9996, lng: 79.5880 },
+                "Yadagirigutta Bus Station": { lat: 17.5873, lng: 78.9443 }
+            };
+
+            // --- CUSTOM MARKER ICONS ---
+            const greenIcon = L.icon({
+                iconUrl: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#22c55e" width="32" height="32"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
+                iconSize: [32, 32],
+                iconAnchor: [16, 32],
+                popupAnchor: [0, -32]
+            });
+
+            const redIcon = L.icon({
+                iconUrl: 'data:image/svg+xml;base64,' + btoa('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="#ef4444" width="32" height="32"><path d="M12 2C8.13 2 5 5.13 5 9c0 5.25 7 13 7 13s7-7.75 7-13c0-3.87-3.13-7-7-7zm0 9.5c-1.38 0-2.5-1.12-2.5-2.5s1.12-2.5 2.5-2.5 2.5 1.12 2.5 2.5-1.12 2.5-2.5 2.5z"/></svg>'),
+                iconSize: [32, 32],
+                iconAnchor: [16, 32],
+                popupAnchor: [0, -32]
+            });
+
+            const busIcon = L.divIcon({
+                className: 'bus-icon',
+                iconSize: [28, 28]
+            });
+
+
+            // --- FUNCTIONS ---
+            function populateLocations() {
+                const locationNames = Object.keys(locationCoordinates).sort();
+                locationNames.forEach(loc => {
+                    const option = document.createElement('option');
+                    option.value = loc;
+                    option.textContent = loc;
+                    pickupInput.appendChild(option.cloneNode(true));
+                    destinationInput.appendChild(option);
+                });
+            }
+
+            populateLocations();
+
+            function findRoute() {
+                const pickupName = pickupInput.value;
+                const destinationName = destinationInput.value;
+
+                locationErrorEl.classList.add('hidden');
+
+                if (!pickupName || !destinationName) {
+                    locationErrorEl.textContent = "Please select both pickup and destination.";
+                    locationErrorEl.classList.remove('hidden');
+                    return;
+                }
+
+                if (pickupName === destinationName) {
+                    locationErrorEl.textContent = "Pickup and destination cannot be the same.";
+                    locationErrorEl.classList.remove('hidden');
+                    return;
+                }
+
+                const pickupCoords = locationCoordinates[pickupName];
+                const destinationCoords = locationCoordinates[destinationName];
+
+                if (!pickupCoords || !destinationCoords) {
+                    alert("Could not find coordinates for the selected locations.");
+                    return;
+                }
+
+                findRouteBtn.disabled = true;
+                findRouteBtn.innerHTML = 'Finding...';
+
+                if (currentRoutingControl) {
+                    map.removeControl(currentRoutingControl);
+                }
+                routeDetailsEl.classList.add('hidden');
+
+                currentRoutingControl = L.Routing.control({
+                    waypoints: [
+                        L.latLng(pickupCoords.lat, pickupCoords.lng),
+                        L.latLng(destinationCoords.lat, destinationCoords.lng)
+                    ],
+                    routeWhileDragging: false,
+                    addWaypoints: false,
+                    lineOptions: {
+                        styles: [{color: '#3b82f6', opacity: 0.8, weight: 6}]
+                    },
+                    createMarker: function(i, waypoint, n) {
+                        const markerIcon = i === 0 ? greenIcon : redIcon;
+                        const popupText = i === 0 ? `<b>Pickup:</b><br>${pickupName}` : `<b>Destination:</b><br>${destinationName}`;
+                        const marker = L.marker(waypoint.latLng, {
+                            draggable: false, 
+                            icon: markerIcon
+                        });
+                        marker.bindPopup(popupText);
+                        return marker;
+                    }
+                })
+                .on('routesfound', function(e) {
+                    const route = e.routes[0];
+                    routeSummaryEl.innerHTML = `
+                        <strong>Distance:</strong> ${(route.summary.totalDistance / 1000).toFixed(2)} km<br>
+                        <strong>Estimated Time:</strong> ${Math.round(route.summary.totalTime / 60)} minutes
+                    `;
+                    routeDetailsEl.classList.remove('hidden');
+                    findRouteBtn.disabled = false;
+                    findRouteBtn.innerHTML = 'Find Route';
+                })
+                .on('routingerror', function(e) {
+                    alert("Could not find a route between the selected locations.");
+                    console.error("Routing error:", e.error);
+                    findRouteBtn.disabled = false;
+                    findRouteBtn.innerHTML = 'Find Route';
+                }).addTo(map);
+            }
+            
+            function findUserLocation() {
+                if (navigator.geolocation) {
+                    navigator.geolocation.getCurrentPosition(position => {
+                        const userLatLng = [position.coords.latitude, position.coords.longitude];
+                        map.setView(userLatLng, 15);
+                        L.marker(userLatLng).addTo(map).bindPopup("You are here.").openPopup();
+                    }, () => {
+                        alert('Could not get your location. Please enable location services.');
+                    });
+                } else {
+                    alert('Geolocation is not supported by this browser.');
+                }
+            }
+
+            function startBusTracking() {
+                const liveBuses = [
+                    { id: 1, route: ["Hanamkonda Bus Station", "Jubilee Bus Station (JBS)"] },
+                    { id: 2, route: ["Karimnagar Bus Station", "Mahatma Gandhi Bus Station (MGBS)"] },
+                    { id: 3, route: ["Nizamabad Bus Station", "Jubilee Bus Station (JBS)"] },
+                    { id: 4, route: ["Warangal Bus Station", "Khammam Bus Station"] },
+                    { id: 5, route: ["Adilabad Bus Station", "Nirmal Bus Station"] }
+                ];
+
+                liveBuses.forEach((bus, index) => {
+                    setTimeout(() => {
+                        const startPoint = locationCoordinates[bus.route[0]];
+                        const endPoint = locationCoordinates[bus.route[1]];
+
+                        if (startPoint && endPoint) {
+                            const routing = L.Routing.control({
+                                waypoints: [
+                                    L.latLng(startPoint.lat, startPoint.lng),
+                                    L.latLng(endPoint.lat, endPoint.lng)
+                                ],
+                                createMarker: () => null,
+                                lineOptions: { styles: [{opacity: 0}] } // Hide the route line for buses
+                            }).on('routesfound', function(e) {
+                                const route = e.routes[0];
+                                const busMarker = L.marker(route.coordinates[0], { icon: busIcon }).addTo(map);
+                                busMarker.bindPopup(`<b>Bus ID:</b> ${bus.id}<br><b>Route:</b> ${bus.route[0]} to ${bus.route[1]}`);
+                                let i = 0;
+                                setInterval(() => {
+                                    if (i < route.coordinates.length) {
+                                        busMarker.setLatLng(route.coordinates[i]);
+                                        i++;
+                                    } else {
+                                        i = 0; // Loop the animation
+                                    }
+                                }, 200); // Animation speed
+                            }).on('routingerror', function(e) {
+                                console.error(`Routing error for bus ${bus.id}:`, e.error);
+                            }).addTo(map);
+                        }
+                    }, index * 1000); // Stagger bus creation
+                });
+            }
+
+            startBusTracking();
+            
+            // --- EVENT LISTENERS ---
+            findRouteBtn.addEventListener('click', findRoute);
+            userLocationBtn.addEventListener('click', findUserLocation);
+            reverseBtn.addEventListener('click', () => {
+                const temp = pickupInput.value;
+                pickupInput.value = destinationInput.value;
+                destinationInput.value = temp;
+            });
+
+            // --- UPDATED: Weather fetching function ---
+            async function fetchWeather(lat, lon) {
+                if (weatherApiKey === 'YOUR_OPENWEATHERMAP_API_KEY' || !weatherApiKey) {
+                    console.error("OpenWeatherMap API Key is missing.");
+                    return { temp: 'N/A', desc: 'API Key missing', icon: null };
+                }
+                const url = `https://api.openweathermap.org/data/2.5/weather?lat=${lat}&lon=${lon}&appid=${weatherApiKey}&units=metric`;
+                try {
+                    const response = await fetch(url);
+                    if (!response.ok) {
+                        throw new Error(`Weather API request failed with status ${response.status}`);
+                    }
+                    const data = await response.json();
+                    return {
+                        temp: Math.round(data.main.temp),
+                        desc: data.weather[0].description.replace(/\b\w/g, l => l.toUpperCase()), // Capitalize words
+                        icon: data.weather[0].icon
+                    };
+                } catch (error) {
+                    console.error("Failed to fetch weather:", error);
+                    return { temp: 'N/A', desc: 'Could not fetch data', icon: null };
+                }
+            }
+
+            // --- UPDATED: Weather button click event listener ---
+            weatherBtn.addEventListener('click', async () => {
+                const pickupName = pickupInput.value;
+                const destinationName = destinationInput.value;
+
+                // Show loading state in modal
+                weatherContent.innerHTML = `<p class="text-center col-span-full">Fetching weather data...</p>`;
+                weatherModal.classList.remove('hidden');
+
+                const pickupCoords = locationCoordinates[pickupName];
+                const destinationCoords = locationCoordinates[destinationName];
+
+                // Fetch weather for both locations concurrently
+                const [pickupWeather, destinationWeather] = await Promise.all([
+                    fetchWeather(pickupCoords.lat, pickupCoords.lng),
+                    fetchWeather(destinationCoords.lat, destinationCoords.lng)
+                ]);
+
+                // Function to create HTML for a weather card
+                const createWeatherCard = (locationName, weatherData) => {
+                    const iconUrl = weatherData.icon ? `https://openweathermap.org/img/wn/${weatherData.icon}@2x.png` : '';
+                    return `
+                        <div class="text-center">
+                            <h3 class="font-bold text-lg">${locationName}</h3>
+                            ${iconUrl ? `<img src="${iconUrl}" alt="${weatherData.desc}" class="mx-auto h-16 w-16">` : ''}
+                            <p class="text-2xl font-semibold">${weatherData.temp}°C</p>
+                            <p class="text-gray-600">${weatherData.desc}</p>
+                        </div>
+                    `;
+                };
+
+                // Populate the modal with the fetched data
+                weatherContent.innerHTML = `
+                    ${createWeatherCard(pickupName, pickupWeather)}
+                    ${createWeatherCard(destinationName, destinationWeather)}
+                `;
+            });
+
+            // --- Modal close button listener ---
+            closeWeatherModalBtn.addEventListener('click', () => {
+                weatherModal.classList.add('hidden');
+            });
+            
+            // Close modal if clicking outside of it
+            weatherModal.addEventListener('click', (e) => {
+                if (e.target === weatherModal) {
+                    weatherModal.classList.add('hidden');
+                }
+            });
+
+        });
+    </script>
+</body>
+</html>
